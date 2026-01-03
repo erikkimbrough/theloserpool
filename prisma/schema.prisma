@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MemberRole {
+  COMMISSIONER
+  PLAYER
+}
+
+enum PickOutcome {
+  WIN
+  LOSS
+  MISSED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String?
+  createdAt    DateTime @default(now())
+
+  memberships LeagueMember[]
+  picks       Pick[]
+}
+
+model League {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  seasons   Season[]
+  members   LeagueMember[]
+}
+
+model LeagueMember {
+  id        String     @id @default(cuid())
+  leagueId  String
+  userId    String
+  role      MemberRole @default(PLAYER)
+  createdAt DateTime   @default(now())
+
+  league League @relation(fields: [leagueId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([leagueId, userId])
+}
+
+model Season {
+  id        String   @id @default(cuid())
+  leagueId  String
+  year      Int
+  createdAt DateTime @default(now())
+
+  finalistsJson String @default("[]")
+  requireFinalistHomeLoss Boolean @default(true)
+  requireHomeLossCount Int @default(8)
+
+  league League @relation(fields: [leagueId], references: [id])
+  picks  Pick[]
+}
+
+model Team {
+  id         String @id @default(cuid())
+  abbr       String @unique
+  name       String
+  conference String
+  division   String
+}
+
+model Pick {
+  id             String     @id @default(cuid())
+  seasonId       String
+  userId         String
+  week           Int
+  loserTeamAbbr  String
+  winnerTeamAbbr String
+  outcome        PickOutcome @default(LOSS)
+  createdAt      DateTime    @default(now())
+
+  season Season @relation(fields: [seasonId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([seasonId, userId, week])
+}
